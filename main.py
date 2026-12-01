@@ -89,7 +89,7 @@ class Collector(ServiceListener):
 # ssdp -> simple service discovery protocol lets devices find and advertise services on local network
 # Doesn't need a central server or manual setup
 def ssdp_scan(timeout=3):
-    logger.info("Running an ssdp scan")
+    logger.info(f"Running an ssdp scan, timeout: {timeout} seconds")
     msg = (
         "M-SEARCH * HTTP/1.1\r\n"
         "HOST: 239.255.255.250:1900\r\n"
@@ -119,7 +119,7 @@ def ssdp_scan(timeout=3):
     return found
 
 def mdns_scan(duration=5):
-    logger.info("Running an mdns scan")
+    logger.info(f"Running an mdns scan, timeout: {duration} seconds")
     zc = Zeroconf()
     collector = Collector()
     browsers = [ServiceBrowser(zc, t, collector) for t in SERVICE_TYPES]
@@ -153,7 +153,6 @@ def is_randomized_mac(mac):
 
 # Gets the DHCP client aka {personalName}-{device}.{connection}
 def get_hostname(ip):
-    logger.info("Getting hostname")
     try:
         return socket.gethostbyaddr(ip)[0]
     except (socket.herror, socket.gaierror):
@@ -161,15 +160,12 @@ def get_hostname(ip):
 
 # Gets the manufacturer (apple/microsoft)
 def get_vendor(mac):
-    logger.info("Getting vendor")
     try:
         return MacLookup().lookup(mac)
     except Exception:
         return None
 
 def get_local_subnet():
-    logger.info("Getting subnet")
-
     # create a new socket configured for UDP via IPv4
     # UDP doesn't guarantee delivery of packet (datagram)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -225,13 +221,13 @@ def snif_network(ip_range):
 
 def print_devices(devices):
     devices.sort(key=lambda d: ip_address(d["ip"]))
-    print(f"{'IP':<16}{'MAC':<19}{'Name':<28}{'OS guess':<28}{'Vendor':<24}Clues")
+    print(f"{'IP':<16}{'MAC':<19}{'Name':<50}{'OS guess':<16}{'Vendor':<30}Clues")
     for d in devices:
-        name = (d.get("hostname") or "unknown")[:26]
-        os = (d.get("os") or "unknown")[:26]
-        vendor = (d.get("vendor") or "unknown")[:22]
+        name = (d.get("hostname") or "unknown")[:50]
+        os = (d.get("os") or "unknown")
+        vendor = (d.get("vendor") or "unknown")[:30]
         clues = "; ".join(d.get("clues", []) + d.get("hits", []))
-        print(f"{d['ip']:<16}{d['mac']:<19}{name:<28}{os:<28}{vendor:<24}{clues}")
+        print(f"{d['ip']:<16}{d['mac']:<19}{name:<50}{os:<16}{vendor:<30}{clues}")
 
 def sniff_packet(packet):
     logger.info(f"Sniffing packet: {packet}")
@@ -306,7 +302,7 @@ def scan_network():
             clues.extend(f"{k}={v}" for k, v in sorted(entry["props"].items()))
         clues.extend(sorted(ssdp.get(ip, [])))
         device["clues"] = clues
-        device["os"] = guess_os_from_ttl(ip) or "unkown"
+        device["os"] = guess_os_from_ttl(ip) or "unknown"
         device["hits"] = probe_ports(ip)
     print_devices(devices)
 
